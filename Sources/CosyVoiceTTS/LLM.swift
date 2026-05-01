@@ -446,7 +446,7 @@ public class CosyVoiceLLM: Module {
     /// - Returns: Array of generated speech token IDs (FSQ codes, 0-6560)
     public func generate(
         textTokens: [Int32],
-        sampling: CosyVoiceSamplingConfig = CosyVoiceSamplingConfig(),
+        sampling: CosyVoiceSamplingConfig = CosyVoiceSamplingConfig.fromEnvironment,
         maxTokens: Int = 4096
     ) -> [Int32] {
         let eosToken = config.eosToken

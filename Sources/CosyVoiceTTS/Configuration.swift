@@ -119,6 +119,18 @@ public struct CosyVoiceSamplingConfig: Codable, Sendable {
     public var maxTokenTextRatio: Float = 20.0
 
     public init() {}
+
+    // momoclaw spike: env-driven override so we can A/B sampling stability
+    // without rebuilding for each combo. If MOMOCLAW_COSY_TOPK / TOPP set,
+    // they replace topK/topP. Used to diagnose voice-clone gender drift.
+    public static var fromEnvironment: CosyVoiceSamplingConfig {
+        var cfg = CosyVoiceSamplingConfig()
+        if let v = ProcessInfo.processInfo.environment["MOMOCLAW_COSY_TOPK"],
+           let i = Int(v) { cfg.topK = i }
+        if let v = ProcessInfo.processInfo.environment["MOMOCLAW_COSY_TOPP"],
+           let f = Float(v) { cfg.topP = f }
+        return cfg
+    }
 }
 
 // MARK: - Top-level Config

@@ -73,6 +73,16 @@ public final class CosyVoiceTTSModel {
             if let llmBits = cfg.llmBits { config.llm.bits = llmBits }
             if let flowBits = cfg.flowBits { config.flow.dit.bits = flowBits }
         }
+
+        // momoclaw patch (Commit C): mirror the quantization-overrides idea
+        // for `sampling.{topK, topP}`. Lets a published 8-bit-full bundle pin
+        // greedier defaults (e.g. topK=1) for stable voice cloning, without
+        // a binary rebuild. Env vars MOMOCLAW_COSY_TOPK/TOPP still win as a
+        // diagnostic fast-lane; missing config.json means upstream defaults.
+        if let s = readSamplingOverrides(from: cacheDir.appendingPathComponent("config.json")) {
+            if let k = s.topK { config.sampling.topK = k }
+            if let p = s.topP { config.sampling.topP = p }
+        }
         let model = CosyVoiceTTSModel(config: config)
 
         // Download if needed (check both weights and tokenizer)
@@ -324,4 +334,33 @@ func readQuantizationOverrides(from url: URL) -> CosyVoiceQuantOverrides? {
     let llm = intOrNil("llm_bits") ?? bits
     let flow = intOrNil("flow_bits") ?? bits
     return CosyVoiceQuantOverrides(bits: bits, llmBits: llm, flowBits: flow)
+}
+
+// momoclaw patch (Commit C): config.json-driven sampling override pair.
+// Mirrors readQuantizationOverrides' shape so callers see one consistent
+// pattern. Returning nil keeps upstream defaults (topK=25, topP=0.8).
+struct CosyVoiceSamplingOverrides {
+    let topK: Int?
+    let topP: Float?
+}
+
+func readSamplingOverrides(from url: URL) -> CosyVoiceSamplingOverrides? {
+    guard let data = try? Data(contentsOf: url),
+          let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let s = root["sampling"] as? [String: Any] else {
+        return nil
+    }
+    func intOrNil(_ key: String) -> Int? {
+        if let v = s[key] as? Int { return v }
+        if let v = s[key] as? NSNumber { return v.intValue }
+        return nil
+    }
+    func floatOrNil(_ key: String) -> Float? {
+        if let v = s[key] as? Float { return v }
+        if let v = s[key] as? Double { return Float(v) }
+        if let v = s[key] as? NSNumber { return v.floatValue }
+        return nil
+    }
+    return CosyVoiceSamplingOverrides(topK: intOrNil("topK") ?? intOrNil("top_k"),
+                                       topP: floatOrNil("topP") ?? floatOrNil("top_p"))
 }
